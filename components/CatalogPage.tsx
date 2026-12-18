@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Dumbbell, MessageCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, Menu, MessageCircle, X } from "lucide-react";
 import { useState } from "react";
 import { business } from "@/lib/data";
 
@@ -59,7 +59,7 @@ export default function CatalogPage({ kind }: { kind: CatalogKind }) {
       <div className="header-actions">
         <div className="lang-switch" aria-label="Choose language"><button onClick={() => setLang("sq")} aria-pressed={lang === "sq"}>SQ</button><span>/</span><button onClick={() => setLang("en")} aria-pressed={lang === "en"}>EN</button></div>
         <a className="button button-small catalog-contact" href={orderUrl(title)} target="_blank" rel="noreferrer">{t.contact}<ArrowRight size={15}/></a>
-        <button className="menu-toggle" aria-label={menuOpen ? "Close menu" : "Open menu"} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><Dumbbell size={18}/></button>
+        <button className="menu-toggle" aria-label={menuOpen ? "Close menu" : "Open menu"} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X size={18}/> : <Menu size={18}/>}</button>
       </div>
     </header>
 
