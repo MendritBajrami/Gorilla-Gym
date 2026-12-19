@@ -36,11 +36,12 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
             COALESCE((SELECT MAX(ends_on) + 1 FROM memberships WHERE member_id = approved.member_id AND status = 'active'), CURRENT_DATE))
           ELSE CURRENT_DATE END AS start_date
         FROM approved
+        WHERE approved.member_id IS NOT NULL
       ), inserted AS (
         INSERT INTO memberships (member_id, plan_name, price_eur, starts_on, ends_on, approved_by)
         SELECT member_id, plan_name, price_eur, start_date, start_date + duration_days, ${owner.id} FROM period
         RETURNING id
-      ) SELECT id FROM inserted`;
+      ) SELECT id FROM approved`;
     return rows.length ? NextResponse.json({ reviewed: "approved" }) : NextResponse.json({ error: "Request is no longer pending." }, { status: 409 });
   } catch {
     return NextResponse.json({ error: "Membership request could not be reviewed." }, { status: 503 });

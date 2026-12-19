@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -42,6 +42,9 @@ type MembershipRequest = {
   member_email: string;
   fitness_id: string;
   requested_by_name?: string;
+  prospect_name?: string;
+  prospect_email?: string;
+  prospect_personal_id?: string;
 };
 type Application = {
   id: string;
@@ -92,6 +95,9 @@ export default function StaffDashboard() {
   const [duration, setDuration] = useState(30);
   const [requestType, setRequestType] = useState("new");
   const [note, setNote] = useState("");
+  const [prospectName, setProspectName] = useState("");
+  const [prospectEmail, setProspectEmail] = useState("");
+  const [prospectPersonalId, setProspectPersonalId] = useState("");
   const [trainerId, setTrainerId] = useState("");
   const [assignedMember, setAssignedMember] = useState("");
   const [search, setSearch] = useState("");
@@ -189,11 +195,14 @@ export default function StaffDashboard() {
     event.preventDefault();
     if (!selectedPlan) return;
     void act("/api/membership-requests", "POST", {
-      memberId: Number(memberId),
+      memberId: requestType === "new" ? undefined : Number(memberId),
       requestType,
       gender,
       durationDays: duration,
       note,
+      prospectName: requestType === "new" ? prospectName : undefined,
+      prospectEmail: requestType === "new" ? prospectEmail : undefined,
+      prospectPersonalId: requestType === "new" ? prospectPersonalId : undefined,
     });
   };
 
@@ -324,32 +333,51 @@ export default function StaffDashboard() {
               <div className="portal-panel-title"><ShieldCheck size={18} /><h2>{sq ? "Dërgo kërkesë anëtarësie" : "Submit membership request"}</h2></div>
               <form className="portal-form" onSubmit={submitMembershipRequest}>
                 <label>
-                  {sq ? "Zgjidh anëtarin" : "Select a member"}
-                  <select required value={memberId} onChange={(event) => setMemberId(event.target.value)}>
-                    <option value="">{sq ? "Zgjidh..." : "Select..."}</option>
-                    {members.map((member) => (
-                      <option key={member.id} value={member.id}>{member.full_name || member.email} · {member.fitness_id}</option>
-                    ))}
-                  </select>
-                </label>
-                <label>
                   {sq ? "Lloji i kërkesës" : "Request type"}
                   <select value={requestType} onChange={(event) => setRequestType(event.target.value)}>
-                    <option value="new">{sq ? "Anëtarësi e re" : "New membership"}</option>
+                    <option value="new">{sq ? "Anëtar i ri" : "New member"}</option>
                     <option value="renewal">{sq ? "Rinovim" : "Renewal"}</option>
                     <option value="upgrade">{sq ? "Ndryshim plani" : "Plan change"}</option>
                   </select>
                 </label>
+                {requestType === "new" ? (
+                  <>
+                    <label>
+                      {sq ? "Emri dhe mbiemri" : "Name and surname"}
+                      <input required minLength={2} maxLength={100} value={prospectName} onChange={(event) => setProspectName(event.target.value)} />
+                    </label>
+                    <div className="portal-form-row">
+                      <label>
+                        Email
+                        <input type="email" required maxLength={254} value={prospectEmail} onChange={(event) => setProspectEmail(event.target.value)} />
+                      </label>
+                      <label>
+                        {sq ? "Numri personal / ID" : "Personal ID"}
+                        <input required minLength={4} maxLength={30} value={prospectPersonalId} onChange={(event) => setProspectPersonalId(event.target.value)} />
+                      </label>
+                    </div>
+                  </>
+                ) : (
+                  <label>
+                    {sq ? "Zgjidh anëtarin" : "Select a member"}
+                    <select required value={memberId} onChange={(event) => setMemberId(event.target.value)}>
+                      <option value="">{sq ? "Zgjidh..." : "Select..."}</option>
+                      {members.map((member) => (
+                        <option key={member.id} value={member.id}>{member.full_name || member.email} · {member.fitness_id}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <div className="portal-form-row">
                   <label>
-                    {sq ? "Çmimorja" : "Pricing group"}
+                    {sq ? "Gjinia" : "Gender"}
                     <select value={gender} onChange={(event) => setGender(event.target.value as typeof gender)}>
                       <option value="women">{sq ? "Femra" : "Women"}</option>
                       <option value="men">{sq ? "Meshkuj" : "Men"}</option>
                     </select>
                   </label>
                   <label>
-                    {sq ? "Kohëzgjatja" : "Duration"}
+                    {sq ? "Pakoja" : "Package"}
                     <select value={duration} onChange={(event) => setDuration(Number(event.target.value))}>
                       {plans.map((plan) => (
                         <option key={plan.days} value={plan.days}>{plan.days} {sq ? "ditë" : "days"} — {plan.price}€</option>
@@ -358,8 +386,8 @@ export default function StaffDashboard() {
                   </label>
                 </div>
                 <label>{sq ? "Shënim (opsional)" : "Note (optional)"}<textarea rows={2} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} /></label>
-                <button className="button" disabled={busy || members.length === 0}>
-                  {busy ? "..." : (sq ? "Dërgo te pronari" : "Send to owner")}
+                <button className="button" disabled={busy || (requestType !== "new" && members.length === 0)}>
+                  {busy ? "..." : (sq ? "Antarso" : "Submit")}
                   <ArrowRight size={15} />
                 </button>
               </form>
@@ -380,8 +408,9 @@ export default function StaffDashboard() {
                       </span>
                       <small>#{item.id} · {dates(item.created_at)}</small>
                     </div>
-                    <h3>{item.member_name || item.member_email}</h3>
-                    <p>{item.fitness_id} · {item.plan_name} · {item.price_eur}€</p>
+                    <h3>{item.prospect_name || item.member_name || item.member_email}</h3>
+                    <p>{item.prospect_personal_id ? `${sq ? "ID personale" : "Personal ID"}: ${item.prospect_personal_id} · ` : (item.fitness_id ? `${item.fitness_id} · ` : "")}{item.plan_name} · {item.price_eur}€</p>
+                    {(item.prospect_email || item.member_email) && <p><small>{item.prospect_email || item.member_email}</small></p>}
                     {item.requested_by_name && <small>{sq ? "Dërguar nga" : "Requested by"}: {item.requested_by_name}</small>}
                   </div>
                   {user.role === "owner" && item.status === "pending" && (
@@ -514,3 +543,5 @@ export default function StaffDashboard() {
     </main>
   );
 }
+
+

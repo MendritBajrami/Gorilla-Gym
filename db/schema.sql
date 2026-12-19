@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS gym_users (
 
 CREATE TABLE IF NOT EXISTS memberships (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  member_id BIGINT NOT NULL REFERENCES gym_users(id) ON DELETE CASCADE,
+  member_id BIGINT REFERENCES gym_users(id) ON DELETE CASCADE,
   plan_name TEXT NOT NULL,
   price_eur INTEGER NOT NULL CHECK (price_eur >= 0),
   starts_on DATE NOT NULL,
@@ -52,6 +52,9 @@ CREATE TABLE IF NOT EXISTS membership_requests (
   duration_days INTEGER NOT NULL CHECK (duration_days BETWEEN 1 AND 730),
   price_eur INTEGER NOT NULL CHECK (price_eur >= 0),
   note TEXT NOT NULL DEFAULT '',
+  prospect_name TEXT NOT NULL DEFAULT '',
+  prospect_email TEXT NOT NULL DEFAULT '',
+  prospect_personal_id TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
   reviewed_by BIGINT REFERENCES gym_users(id),
   reviewed_at TIMESTAMPTZ,
