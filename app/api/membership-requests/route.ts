@@ -5,11 +5,20 @@ import { business } from "@/lib/data";
 
 export const runtime = "nodejs";
 
+async function ensureMembershipRequestSchema(sql: ReturnType<typeof database>) {
+  await sql`ALTER TABLE membership_requests
+    ADD COLUMN IF NOT EXISTS prospect_name TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS prospect_email TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS prospect_personal_id TEXT NOT NULL DEFAULT ''`;
+  await sql`ALTER TABLE membership_requests ALTER COLUMN member_id DROP NOT NULL`;
+}
+
 export async function GET() {
   try {
     const user = await currentGymUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     const sql = database();
+    await ensureMembershipRequestSchema(sql);
     if (user.role === "member") {
       const rows = await sql`SELECT r.id, r.request_type, r.plan_name, r.duration_days, r.price_eur, r.status,
                                    r.created_at, g.full_name AS member_name, g.email AS member_email, g.fitness_id,
@@ -90,11 +99,7 @@ export async function POST(request: Request) {
     const genderLabel = gender === "women" ? "Women" : "Men";
     const planName = `${genderLabel} ? ${localizedDuration}`;
     const sql = database();
-    await sql`ALTER TABLE membership_requests
-      ADD COLUMN IF NOT EXISTS prospect_name TEXT NOT NULL DEFAULT '',
-      ADD COLUMN IF NOT EXISTS prospect_email TEXT NOT NULL DEFAULT '',
-      ADD COLUMN IF NOT EXISTS prospect_personal_id TEXT NOT NULL DEFAULT ''`;
-    await sql`ALTER TABLE membership_requests ALTER COLUMN member_id DROP NOT NULL`;
+    await ensureMembershipRequestSchema(sql);
     const rows = await sql`INSERT INTO membership_requests
         (member_id, requested_by, request_type, plan_name, duration_days, price_eur, note, prospect_name, prospect_email, prospect_personal_id)
       VALUES (${memberId}, ${staff.id}, ${requestType}, ${planName}, ${durationDays}, ${plan.price}, ${note}, ${prospectName}, ${prospectEmail}, ${prospectPersonalId})
