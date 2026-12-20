@@ -17,41 +17,103 @@ export async function GET() {
     const user = await currentGymUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     const sql = database();
-    try { await ensureMembershipRequestSchema(sql); } catch { /* keep reads working on restricted DBs */ }
+    let hasProspectColumns = true;
+    try {
+      await ensureMembershipRequestSchema(sql);
+    } catch {
+      hasProspectColumns = false;
+    }
+
     if (user.role === "member") {
-      const rows = await sql`SELECT r.id, r.request_type, r.plan_name, r.duration_days, r.price_eur, r.status,
-                                   r.created_at, g.full_name AS member_name, g.email AS member_email, g.fitness_id,
-                                   COALESCE(r.prospect_name, '') AS prospect_name,
-                                   COALESCE(r.prospect_email, '') AS prospect_email,
-                                   COALESCE(r.prospect_personal_id, '') AS prospect_personal_id
-                            FROM membership_requests r LEFT JOIN gym_users g ON g.id = r.member_id
-                            WHERE r.member_id = ${user.id} ORDER BY r.created_at DESC LIMIT 30`;
+      const rows = hasProspectColumns
+        ? await sql`SELECT r.id, r.request_type, r.plan_name, r.duration_days, r.price_eur, r.status,
+                           r.created_at, g.full_name AS member_name, g.email AS member_email, g.fitness_id,
+                           COALESCE(r.prospect_name, '') AS prospect_name,
+                           COALESCE(r.prospect_email, '') AS prospect_email,
+                           COALESCE(r.prospect_personal_id, '') AS prospect_personal_id
+                    FROM membership_requests r LEFT JOIN gym_users g ON g.id = r.member_id
+                    WHERE r.member_id = ${user.id} ORDER BY r.created_at DESC LIMIT 30`
+        : await sql`SELECT r.id, r.request_type, r.plan_name, r.duration_days, r.price_eur, r.status,
+                           r.created_at, g.full_name AS member_name, g.email AS member_email, g.fitness_id,
+                           '' AS prospect_name, '' AS prospect_email, '' AS prospect_personal_id
+                    FROM membership_requests r JOIN gym_users g ON g.id = r.member_id
+                    WHERE r.member_id = ${user.id} ORDER BY r.created_at DESC LIMIT 30`;
       return NextResponse.json({ requests: rows });
     }
+
     if (user.role === "trainer") {
-      const rows = await sql`SELECT r.id, r.request_type, r.plan_name, r.duration_days, r.price_eur, r.status,
-                                   r.created_at, g.full_name AS member_name, g.email AS member_email, g.fitness_id,
-                                   COALESCE(r.prospect_name, '') AS prospect_name,
-                                   COALESCE(r.prospect_email, '') AS prospect_email,
-                                   COALESCE(r.prospect_personal_id, '') AS prospect_personal_id
-                            FROM membership_requests r LEFT JOIN gym_users g ON g.id = r.member_id
-                            JOIN staff_assignments sa ON sa.member_id = r.member_id
-                            WHERE sa.trainer_id = ${user.id} ORDER BY r.created_at DESC LIMIT 100`;
+      const rows = hasProspectColumns
+        ? await sql`SELECT r.id, r.request_type, r.plan_name, r.duration_days, r.price_eur, r.status,
+                           r.created_at, g.full_name AS member_name, g.email AS member_email, g.fitness_id,
+                           COALESCE(r.prospect_name, '') AS prospect_name,
+                           COALESCE(r.prospect_email, '') AS prospect_email,
+                           COALESCE(r.prospect_personal_id, '') AS prospect_personal_id
+                    FROM membership_requests r LEFT JOIN gym_users g ON g.id = r.member_id
+                    JOIN staff_assignments sa ON sa.member_id = r.member_id
+                    WHERE sa.trainer_id = ${user.id} ORDER BY r.created_at DESC LIMIT 100`
+        : await sql`SELECT r.id, r.request_type, r.plan_name, r.duration_days, r.price_eur, r.status,
+                           r.created_at, g.full_name AS member_name, g.email AS member_email, g.fitness_id,
+                           '' AS prospect_name, '' AS prospect_email, '' AS prospect_personal_id
+                    FROM membership_requests r JOIN gym_users g ON g.id = r.member_id
+                    JOIN staff_assignments sa ON sa.member_id = g.id
+                    WHERE sa.trainer_id = ${user.id} ORDER BY r.created_at DESC LIMIT 100`;
       return NextResponse.json({ requests: rows });
     }
+
     if (!hasRole(user, ["manager", "owner"])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    const rows = await sql`SELECT r.id, r.request_type, r.plan_name, r.duration_days, r.price_eur, r.status,
-                                 r.created_at, g.full_name AS member_name, g.email AS member_email, g.fitness_id,
-                                 COALESCE(r.prospect_name, '') AS prospect_name,
-                                 COALESCE(r.prospect_email, '') AS prospect_email,
-                                 COALESCE(r.prospect_personal_id, '') AS prospect_personal_id,
-                                 requester.full_name AS requested_by_name
-                          FROM membership_requests r LEFT JOIN gym_users g ON g.id = r.member_id
-                          JOIN gym_users requester ON requester.id = r.requested_by
-                          ORDER BY CASE WHEN r.status = 'pending' THEN 0 ELSE 1 END, r.created_at DESC LIMIT 200`;
+    const rows = hasProspectColumns
+      ? await sql`SELECT r.id, r.request_type, r.plan_name, r.duration_days, r.price_eur, r.status,
+                         r.created_at, g.full_name AS member_name, g.email AS member_email, g.fitness_id,
+                         COALESCE(r.prospect_name, '') AS prospect_name,
+                         COALESCE(r.prospect_email, '') AS prospect_email,
+                         COALESCE(r.prospect_personal_id, '') AS prospect_personal_id,
+                         requester.full_name AS requested_by_name
+                  FROM membership_requests r LEFT JOIN gym_users g ON g.id = r.member_id
+                  JOIN gym_users requester ON requester.id = r.requested_by
+                  ORDER BY CASE WHEN r.status = 'pending' THEN 0 ELSE 1 END, r.created_at DESC LIMIT 200`
+      : await sql`SELECT r.id, r.request_type, r.plan_name, r.duration_days, r.price_eur, r.status,
+                         r.created_at, g.full_name AS member_name, g.email AS member_email, g.fitness_id,
+                         '' AS prospect_name, '' AS prospect_email, '' AS prospect_personal_id,
+                         requester.full_name AS requested_by_name
+                  FROM membership_requests r JOIN gym_users g ON g.id = r.member_id
+                  JOIN gym_users requester ON requester.id = r.requested_by
+                  ORDER BY CASE WHEN r.status = 'pending' THEN 0 ELSE 1 END, r.created_at DESC LIMIT 200`;
     return NextResponse.json({ requests: rows });
   } catch {
-    return NextResponse.json({ error: "Requests could not be loaded." }, { status: 503 });
+    // Final fallback for older schema where prospect columns do not exist.
+    try {
+      const user = await currentGymUser();
+      if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      const sql = database();
+      if (user.role === "member") {
+        const rows = await sql`SELECT r.id, r.request_type, r.plan_name, r.duration_days, r.price_eur, r.status,
+                                     r.created_at, g.full_name AS member_name, g.email AS member_email, g.fitness_id,
+                                     '' AS prospect_name, '' AS prospect_email, '' AS prospect_personal_id
+                              FROM membership_requests r JOIN gym_users g ON g.id = r.member_id
+                              WHERE r.member_id = ${user.id} ORDER BY r.created_at DESC LIMIT 30`;
+        return NextResponse.json({ requests: rows });
+      }
+      if (user.role === "trainer") {
+        const rows = await sql`SELECT r.id, r.request_type, r.plan_name, r.duration_days, r.price_eur, r.status,
+                                     r.created_at, g.full_name AS member_name, g.email AS member_email, g.fitness_id,
+                                     '' AS prospect_name, '' AS prospect_email, '' AS prospect_personal_id
+                              FROM membership_requests r JOIN gym_users g ON g.id = r.member_id
+                              JOIN staff_assignments sa ON sa.member_id = g.id
+                              WHERE sa.trainer_id = ${user.id} ORDER BY r.created_at DESC LIMIT 100`;
+        return NextResponse.json({ requests: rows });
+      }
+      if (!hasRole(user, ["manager", "owner"])) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      const rows = await sql`SELECT r.id, r.request_type, r.plan_name, r.duration_days, r.price_eur, r.status,
+                                   r.created_at, g.full_name AS member_name, g.email AS member_email, g.fitness_id,
+                                   '' AS prospect_name, '' AS prospect_email, '' AS prospect_personal_id,
+                                   requester.full_name AS requested_by_name
+                            FROM membership_requests r JOIN gym_users g ON g.id = r.member_id
+                            JOIN gym_users requester ON requester.id = r.requested_by
+                            ORDER BY CASE WHEN r.status = 'pending' THEN 0 ELSE 1 END, r.created_at DESC LIMIT 200`;
+      return NextResponse.json({ requests: rows });
+    } catch {
+      return NextResponse.json({ error: "Requests could not be loaded." }, { status: 503 });
+    }
   }
 }
 
