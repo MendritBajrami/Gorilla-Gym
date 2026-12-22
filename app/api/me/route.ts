@@ -37,11 +37,22 @@ export async function PATCH(request: Request) {
     const values = body as Record<string, unknown>;
     const fullName = typeof values.fullName === "string" ? values.fullName.trim().slice(0, 100) : "";
     const phone = typeof values.phone === "string" ? values.phone.trim().slice(0, 40) : "";
+    const gender = values.gender === "women" || values.gender === "men" ? values.gender : "";
     if (fullName.length < 2 || phone.replace(/\D/g, "").length < 7) {
       return NextResponse.json({ error: "Enter your name and a valid phone number." }, { status: 400 });
     }
     const sql = database();
-    await sql`UPDATE gym_users SET full_name = ${fullName}, phone = ${phone}, updated_at = now() WHERE id = ${user.id}`;
+    await sql`ALTER TABLE gym_users ADD COLUMN IF NOT EXISTS gender TEXT NOT NULL DEFAULT ''`;
+    if (gender) {
+      await sql`UPDATE gym_users
+        SET full_name = ${fullName},
+            phone = ${phone},
+            gender = CASE WHEN gender IN ('women','men') THEN gender ELSE ${gender} END,
+            updated_at = now()
+        WHERE id = ${user.id}`;
+    } else {
+      await sql`UPDATE gym_users SET full_name = ${fullName}, phone = ${phone}, updated_at = now() WHERE id = ${user.id}`;
+    }
     return NextResponse.json({ saved: true });
   } catch {
     return NextResponse.json({ error: "Profile could not be saved." }, { status: 503 });

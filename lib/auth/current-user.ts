@@ -8,6 +8,7 @@ export type GymUser = {
   email: string;
   full_name: string;
   phone: string;
+  gender: "" | "women" | "men";
   role: GymRole;
   fitness_id: string;
 };
@@ -21,6 +22,7 @@ export async function currentGymUser() {
   const isVerified = Boolean((user as typeof user & { emailVerified?: boolean }).emailVerified);
   const isOwner = isVerified && user.email.toLowerCase() === process.env.OWNER_EMAIL?.trim().toLowerCase();
   const sql = database();
+  await sql`ALTER TABLE gym_users ADD COLUMN IF NOT EXISTS gender TEXT NOT NULL DEFAULT ''`;
   const rows = await sql`
     INSERT INTO gym_users (auth_user_id, email, full_name, role)
     VALUES (${user.id}, ${user.email.toLowerCase()}, ${user.name || ""}, ${isOwner ? "owner" : "member"})
@@ -29,7 +31,7 @@ export async function currentGymUser() {
       full_name = CASE WHEN EXCLUDED.full_name <> '' THEN EXCLUDED.full_name ELSE gym_users.full_name END,
       role = CASE WHEN ${isOwner} THEN 'owner' ELSE gym_users.role END,
       updated_at = now()
-    RETURNING id, auth_user_id, email, full_name, phone, role, fitness_id
+    RETURNING id, auth_user_id, email, full_name, phone, gender, role, fitness_id
   `;
   return (rows[0] as GymUser | undefined) ?? null;
 }

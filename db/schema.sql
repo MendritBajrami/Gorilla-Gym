@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS gym_users (
   email TEXT NOT NULL,
   full_name TEXT NOT NULL DEFAULT '',
   phone TEXT NOT NULL DEFAULT '',
+  gender TEXT NOT NULL DEFAULT '' CHECK (gender IN ('', 'women', 'men')),
   role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('member', 'trainer', 'manager', 'owner')),
   fitness_id TEXT GENERATED ALWAYS AS ('GG-' || lpad(id::text, 8, '0')) STORED UNIQUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),

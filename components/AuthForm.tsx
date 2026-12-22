@@ -18,6 +18,10 @@ const text = {
     name: "Emri dhe mbiemri",
     email: "Email",
     phone: "Telefoni",
+    gender: "Gjinia",
+    genderPlaceholder: "Zgjidh gjinin?",
+    male: "Mashkull",
+    female: "Fem?r",
     password: "Fjalëkalimi",
     code: "Kodi 6-shifror",
     signIn: "Hyr në llogari",
@@ -45,6 +49,10 @@ const text = {
     name: "Full name",
     email: "Email",
     phone: "Phone",
+    gender: "Gender",
+    genderPlaceholder: "Select gender",
+    male: "Male",
+    female: "Female",
     password: "Password",
     code: "6-digit code",
     signIn: "Sign in",
@@ -71,6 +79,7 @@ export default function AuthForm({ staffOnly = false }: { staffOnly?: boolean })
   const [mode, setMode] = useState<"sign-in" | "sign-up" | "verify">("sign-in");
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
+  const [gender, setGender] = useState<"women" | "men" | "">("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
@@ -90,11 +99,11 @@ export default function AuthForm({ staffOnly = false }: { staffOnly?: boolean })
     const profileResponse = await fetch("/api/me", { cache: "no-store" });
     if (!profileResponse.ok) throw new Error(t.error);
     const profile = await profileResponse.json() as { user?: { role?: string; email?: string } };
-    if (phone.trim()) {
+    if (phone.trim() || gender) {
       await fetch("/api/me", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fullName: fullName.trim() || profile.user?.email || "Gorilla Member", phone }),
+        body: JSON.stringify({ fullName: fullName.trim() || profile.user?.email || "Gorilla Member", phone, gender: gender || undefined }),
       });
     }
     if (profile.user?.role === "member") {
@@ -201,6 +210,15 @@ export default function AuthForm({ staffOnly = false }: { staffOnly?: boolean })
             <label>{t.password}
               <input required type="password" autoComplete={mode === "sign-up" ? "new-password" : "current-password"} minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} />
               {mode === "sign-up" && <small>{t.passwordHint}</small>}
+            </label>
+          )}
+          {mode === "sign-up" && (
+            <label>{t.gender}
+              <select required value={gender} onChange={(event) => setGender(event.target.value as "women" | "men" | "") }>
+                <option value="">{t.genderPlaceholder}</option>
+                <option value="women">{t.female}</option>
+                <option value="men">{t.male}</option>
+              </select>
             </label>
           )}
           {mode === "sign-up" && (

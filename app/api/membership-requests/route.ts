@@ -134,6 +134,17 @@ export async function POST(request: Request) {
     if (!(requestType === "new" || requestType === "renewal" || requestType === "upgrade") || !plan) {
       return NextResponse.json({ error: "Choose a valid membership option." }, { status: 400 });
     }
+    if (staff.role === "member") {
+      const sql = database();
+      const active = await sql`SELECT 1 FROM memberships WHERE member_id = ${staff.id} AND status = 'active' AND ends_on >= CURRENT_DATE LIMIT 1`;
+      const hasActive = active.length > 0;
+      if (!hasActive && requestType !== "new") return NextResponse.json({ error: "No active plan found. Choose a new membership." }, { status: 400 });
+      if (hasActive && requestType === "new") return NextResponse.json({ error: "You already have an active plan." }, { status: 400 });
+      // Members use the gender saved on their profile.
+      const savedGender = (staff as typeof staff & { gender?: string }).gender;
+      if (savedGender !== "women" && savedGender !== "men") return NextResponse.json({ error: "Set your gender in your profile first." }, { status: 400 });
+      if (gender !== savedGender) return NextResponse.json({ error: "Gender does not match your profile." }, { status: 400 });
+    }
 
     let memberId: number | null = staff.id;
     let prospectName = "";

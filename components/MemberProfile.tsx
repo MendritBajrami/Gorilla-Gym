@@ -9,7 +9,7 @@ import { business } from "@/lib/data";
 import { authClient } from "@/lib/auth/client";
 
 type ProfileData = {
-  user: { full_name: string; email: string; phone: string; fitness_id: string; role: string };
+  user: { full_name: string; email: string; phone: string; fitness_id: string; role: string; gender?: "" | "women" | "men" };
   currentMembership: { plan_name: string; price_eur: number; starts_on: string; ends_on: string; days_left: number } | null;
   history: Array<{ plan_name: string; price_eur: number; starts_on: string; ends_on: string; status: string }>;
   requests: Array<{
@@ -128,11 +128,12 @@ export default function MemberProfile() {
   const [error, setError] = useState("");
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
-  const [gender, setGender] = useState<"women" | "men">("women");
   const [duration, setDuration] = useState(30);
   const [requestType, setRequestType] = useState<"new" | "renewal" | "upgrade">("new");
   const [note, setNote] = useState("");
-  const plans = business.prices[gender];
+  const [profileGenderDraft, setProfileGenderDraft] = useState<"" | "women" | "men">("");
+  const gender = profile?.user.gender === "men" ? "men" : profile?.user.gender === "women" ? "women" : "";
+  const plans = useMemo(() => (gender ? business.prices[gender] : []), [gender]);
   const selectedPlan = useMemo(() => plans.find((plan) => plan.days === duration), [duration, plans]);
 
   const load = useCallback(async () => {
@@ -165,7 +166,7 @@ export default function MemberProfile() {
       const response = await fetch("/api/me", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fullName, phone }),
+        body: JSON.stringify({ fullName, phone, ...(profile?.user.gender ? {} : { gender: profileGenderDraft }) }),
       });
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error || t.error);
@@ -274,7 +275,7 @@ export default function MemberProfile() {
               <span className={`membership-status ${profile.currentMembership ? "is-active" : "is-inactive"}`}>
                 <i />{profile.currentMembership ? t.active : t.noPlan.toUpperCase()}
               </span>
-              <span>{profile.currentMembership ? profile.currentMembership.plan_name : t.noPlan}</span>
+              <span>{profile.currentMembership ? profile.currentMembership.plan_name.replace(' ? ', ' ? ') : t.noPlan}</span>
               {profile.currentMembership && (
                 <>
                   <strong>{profile.currentMembership.days_left} <small>{t.days}</small></strong>
@@ -303,6 +304,17 @@ export default function MemberProfile() {
               <label>{t.fullName}<input required minLength={2} value={fullName} onChange={(event) => setFullName(event.target.value)} /></label>
               <label>{t.email}<input value={profile.user.email} readOnly /></label>
               <label>{t.phone}<input required type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} /></label>
+              <label>{t.gender}
+                {gender ? (
+                  <input value={gender === "men" ? t.men : t.women} readOnly />
+                ) : (
+                  <select value={profileGenderDraft} onChange={(event) => setProfileGenderDraft(event.target.value as "" | "women" | "men")}>
+                    <option value="">{lang === "sq" ? "Zgjidh gjinin?" : "Select gender"}</option>
+                    <option value="women">{t.women}</option>
+                    <option value="men">{t.men}</option>
+                  </select>
+                )}
+              </label>
               <button className="button" disabled={busy}>{busy ? "..." : t.edit}<ArrowRight size={15} /></button>
             </form>
           </section>
@@ -311,7 +323,7 @@ export default function MemberProfile() {
             <div className="portal-panel-title"><CalendarDays size={18} /><h2>{t.current}</h2></div>
             {profile.currentMembership ? (
               <div className="active-plan">
-                <span>{profile.currentMembership.plan_name}</span>
+                <span>{profile.currentMembership.plan_name.replace(' ? ', ' ? ')}</span>
                 <strong>{profile.currentMembership.days_left}<small> {t.daysShort}</small></strong>
                 <p>{t.until} {fmt(profile.currentMembership.ends_on)}</p>
               </div>
@@ -326,30 +338,27 @@ export default function MemberProfile() {
               <label>
                 {t.chooseType}
                 <select value={requestType} onChange={(event) => setRequestType(event.target.value as typeof requestType)}>
-                  <option value="new">{t.new}</option>
-                  <option value="renewal">{t.renewal}</option>
-                  <option value="upgrade">{t.upgradeType}</option>
+                  {!profile.currentMembership && <option value="new">{t.new}</option>}
+                  {profile.currentMembership && <option value="renewal">{t.renewal}</option>}
+                  {profile.currentMembership && <option value="upgrade">{t.upgradeType}</option>}
                 </select>
               </label>
               <div className="portal-form-row">
                 <label>
                   {t.gender}
-                  <select value={gender} onChange={(event) => setGender(event.target.value as typeof gender)}>
-                    <option value="women">{t.women}</option>
-                    <option value="men">{t.men}</option>
-                  </select>
+                  <input value={gender === "men" ? t.men : gender === "women" ? t.women : "?"} readOnly />
                 </label>
                 <label>
                   {t.duration}
                   <select value={duration} onChange={(event) => setDuration(Number(event.target.value))}>
                     {plans.map((plan) => (
-                      <option key={plan.days} value={plan.days}>{plan.days} {lang === "sq" ? "ditë" : "days"} · {plan.price}€</option>
+                      <option key={plan.days} value={plan.days}>{plan.days} {lang === "sq" ? "dit?" : "days"} ? {plan.price}?</option>
                     ))}
                   </select>
                 </label>
               </div>
               <label>{t.note}<textarea rows={2} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} /></label>
-              <button className="button" disabled={busy}>{t.send}<ArrowRight size={15} /></button>
+              <button className="button" disabled={busy || !gender}>{t.send}<ArrowRight size={15} /></button>
             </form>
           </section>
         </div>
@@ -364,7 +373,7 @@ export default function MemberProfile() {
               {profile.requests.map((request) => (
                 <div className="portal-list-row" key={request.id}>
                   <div>
-                    <strong>{request.plan_name}</strong>
+                    <strong>{request.plan_name.replace(' ? ', ' ? ')}</strong>
                     <span>
                       {request.request_type === "new" ? t.new : request.request_type === "renewal" ? t.renewal : t.upgradeType}
                       {" · "}{fmt(request.created_at.slice(0, 10))}
@@ -386,7 +395,7 @@ export default function MemberProfile() {
               {profile.history.map((item, i) => (
                 <div className="portal-list-row" key={`${item.starts_on}-${i}`}>
                   <div>
-                    <strong>{item.plan_name}</strong>
+                    <strong>{item.plan_name.replace(' ? ', ' ? ')}</strong>
                     <span>{fmt(item.starts_on)} · {fmt(item.ends_on)}</span>
                   </div>
                   <span className={`request-pill ${item.status}`}>
