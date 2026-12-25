@@ -102,6 +102,8 @@ export default function StaffDashboard() {
   const [prospectPersonalId, setProspectPersonalId] = useState("");
   const [trainerId, setTrainerId] = useState("");
   const [assignedMember, setAssignedMember] = useState("");
+  const [staffAccountId, setStaffAccountId] = useState("");
+  const [staffRole, setStaffRole] = useState<"manager" | "trainer" | "cleaner">("trainer");
   const [search, setSearch] = useState("");
   const plans = business.prices[gender];
   const selectedPlan = useMemo(() => plans.find((plan) => plan.days === duration), [duration, plans]);
@@ -219,6 +221,11 @@ export default function StaffDashboard() {
     void act("/api/staff/assignments", "POST", { trainerId: Number(trainerId), memberId: Number(assignedMember) });
   };
 
+  const submitStaff = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void act("/api/staff/roles", "PATCH", { userId: Number(staffAccountId), role: staffRole });
+  };
+
   const dates = (value: string) =>
     new Intl.DateTimeFormat(sq ? "sq-XK" : "en-GB", { dateStyle: "medium" }).format(new Date(value));
 
@@ -227,7 +234,7 @@ export default function StaffDashboard() {
     ["members", sq ? "Anëtarët" : "Members", Users],
     ["requests", sq ? "Kërkesat" : "Requests", ShieldCheck],
     ["careers", sq ? "Aplikimet" : "Applications", BriefcaseBusiness],
-    ["team", sq ? "Ekipi" : "Team", Dumbbell],
+    ["team", user?.role === "owner" ? (sq ? "Staffi" : "Staff") : (sq ? "Ekipi" : "Team"), Dumbbell],
   ];
 
   if (!user) return <main className="portal-shell"><p role="status">{error || (sq ? "Po hapet paneli..." : "Loading dashboard...")}</p></main>;
@@ -492,6 +499,27 @@ export default function StaffDashboard() {
 
         {tab === "team" && (user.role === "manager" || user.role === "owner") && (
           <div className="staff-layout">
+            {user.role === "owner" && (
+              <section className="portal-panel staff-category-panel" style={{ gridColumn: "1 / -1" }}>
+                <div className="portal-panel-title"><Users size={18} /><h2>{sq ? "Stafi sipas kategorive" : "Staff by category"}</h2></div>
+                <p className="staff-section-hint">{sq ? "Llogaritë e stafit shfaqen këtu sipas rolit." : "Staff accounts are grouped here by role."}</p>
+                <div className="staff-category-grid">
+                  {(["manager", "trainer", "cleaner"] as const).map((role) => {
+                    const categoryUsers = allUsers.filter((account) => account.role === role);
+                    return (
+                      <section className="staff-category" key={role} aria-label={roleLabel(role, sq)}>
+                        <h3>{roleLabel(role, sq)} <span>{categoryUsers.length}</span></h3>
+                        {categoryUsers.length ? categoryUsers.map((account) => (
+                          <div className="staff-role-row" key={account.id}>
+                            <div><strong>{account.full_name || account.email}</strong><small>{account.email}</small></div>
+                          </div>
+                        )) : <p className="portal-empty">{sq ? "Nuk ka staf në këtë kategori." : "No staff in this category."}</p>}
+                      </section>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
             <section className="portal-panel">
               <div className="portal-panel-title"><Dumbbell size={18} /><h2>{sq ? "Cakto trajner te anëtari" : "Assign a trainer"}</h2></div>
               <form className="portal-form" onSubmit={submitAssignment}>
@@ -536,12 +564,35 @@ export default function StaffDashboard() {
 
             {user.role === "owner" && (
               <section className="portal-panel">
-                <div className="portal-panel-title"><Users size={18} /><h2>{sq ? "Rolet e llogarive" : "Account roles"}</h2></div>
+                <div className="portal-panel-title"><Users size={18} /><h2>{sq ? "Shto staf" : "Add staff"}</h2></div>
                 <p className="staff-section-hint">
                   {sq
-                    ? "Llogaritë e reja nisin si anëtarë. Vetëm pronari cakton trajnerë dhe menaxherë."
-                    : "New accounts start as members. Only the owner assigns staff roles."}
+                    ? "Zgjidh një llogari ekzistuese të anëtarit dhe caktoja rolin e stafit. Llogaria duhet të regjistrohet para caktimit."
+                    : "Choose an existing member account and assign a staff role. The account must register before it can be assigned."}
                 </p>
+                <form className="portal-form" onSubmit={submitStaff}>
+                  <label>
+                    {sq ? "Llogaria" : "Account"}
+                    <select required value={staffAccountId} onChange={(event) => setStaffAccountId(event.target.value)}>
+                      <option value="">{sq ? "Zgjidh anëtarin..." : "Select a member..."}</option>
+                      {allUsers.filter((account) => account.role === "member").map((account) => (
+                        <option key={account.id} value={account.id}>{account.full_name || account.email} · {account.email}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    {sq ? "Kategoria e stafit" : "Staff category"}
+                    <select value={staffRole} onChange={(event) => setStaffRole(event.target.value as typeof staffRole)}>
+                      <option value="manager">{roleLabel("manager", sq)}</option>
+                      <option value="trainer">{roleLabel("trainer", sq)}</option>
+                      <option value="cleaner">{roleLabel("cleaner", sq)}</option>
+                    </select>
+                  </label>
+                  <button className="button" disabled={busy || !staffAccountId}>
+                    {sq ? "Shto në staf" : "Add to staff"}<ArrowRight size={15} />
+                  </button>
+                </form>
+                <h3 className="staff-accounts-heading">{sq ? "Ndrysho rolin e llogarisë" : "Change account role"}</h3>
                 <div className="staff-list">
                   {allUsers.map((account) => (
                     <div className="staff-role-row" key={account.id}>
