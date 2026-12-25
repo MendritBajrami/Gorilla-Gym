@@ -37,7 +37,7 @@ const sq = {
   upgrade: "Kërko plan tjetër",
   chooseType: "Lloji i kërkesës",
   choosePlan: "Përzgjedh planin",
-  gender: "Çmimorja",
+  gender: "Gjinia",
   duration: "Kohëzgjatja",
   send: "Dërgo kërkesën te pronari",
   requests: "Kërkesat e mia",
@@ -117,6 +117,8 @@ const en = {
 
 const statusLabel = (status: string, copy: typeof sq) =>
   status === "approved" ? copy.approved : status === "rejected" ? copy.rejected : copy.pending;
+
+const displayPlanName = (value: string) => value.replace(/^(?:Women|Men)\s*\?\s*/i, "").replace(/\s\?\s/g, " — ");
 
 export default function MemberProfile() {
   const router = useRouter();
@@ -275,7 +277,7 @@ export default function MemberProfile() {
               <span className={`membership-status ${profile.currentMembership ? "is-active" : "is-inactive"}`}>
                 <i />{profile.currentMembership ? t.active : t.noPlan.toUpperCase()}
               </span>
-              <span>{profile.currentMembership ? profile.currentMembership.plan_name.replace(' ? ', ' ? ') : t.noPlan}</span>
+              <span>{profile.currentMembership ? displayPlanName(profile.currentMembership.plan_name) : t.noPlan}</span>
               {profile.currentMembership && (
                 <>
                   <strong>{profile.currentMembership.days_left} <small>{t.days}</small></strong>
@@ -309,7 +311,7 @@ export default function MemberProfile() {
                   <input value={gender === "men" ? t.men : t.women} readOnly />
                 ) : (
                   <select value={profileGenderDraft} onChange={(event) => setProfileGenderDraft(event.target.value as "" | "women" | "men")}>
-                    <option value="">{lang === "sq" ? "Zgjidh gjinin?" : "Select gender"}</option>
+                    <option value="">{lang === "sq" ? "Zgjidh gjininë" : "Select gender"}</option>
                     <option value="women">{t.women}</option>
                     <option value="men">{t.men}</option>
                   </select>
@@ -323,7 +325,7 @@ export default function MemberProfile() {
             <div className="portal-panel-title"><CalendarDays size={18} /><h2>{t.current}</h2></div>
             {profile.currentMembership ? (
               <div className="active-plan">
-                <span>{profile.currentMembership.plan_name.replace(' ? ', ' ? ')}</span>
+                <span>{displayPlanName(profile.currentMembership.plan_name)}</span>
                 <strong>{profile.currentMembership.days_left}<small> {t.daysShort}</small></strong>
                 <p>{t.until} {fmt(profile.currentMembership.ends_on)}</p>
               </div>
@@ -352,7 +354,7 @@ export default function MemberProfile() {
                   {t.duration}
                   <select value={duration} onChange={(event) => setDuration(Number(event.target.value))}>
                     {plans.map((plan) => (
-                      <option key={plan.days} value={plan.days}>{plan.days} {lang === "sq" ? "dit?" : "days"} ? {plan.price}?</option>
+                      <option key={plan.days} value={plan.days}>{plan.days} {lang === "sq" ? "ditë" : "days"} — {plan.price}€</option>
                     ))}
                   </select>
                 </label>
@@ -373,7 +375,7 @@ export default function MemberProfile() {
               {profile.requests.map((request) => (
                 <div className="portal-list-row" key={request.id}>
                   <div>
-                    <strong>{request.plan_name.replace(' ? ', ' ? ')}</strong>
+                    <strong>{displayPlanName(request.plan_name)}</strong>
                     <span>
                       {request.request_type === "new" ? t.new : request.request_type === "renewal" ? t.renewal : t.upgradeType}
                       {" · "}{fmt(request.created_at.slice(0, 10))}
@@ -395,7 +397,7 @@ export default function MemberProfile() {
               {profile.history.map((item, i) => (
                 <div className="portal-list-row" key={`${item.starts_on}-${i}`}>
                   <div>
-                    <strong>{item.plan_name.replace(' ? ', ' ? ')}</strong>
+                    <strong>{displayPlanName(item.plan_name)}</strong>
                     <span>{fmt(item.starts_on)} · {fmt(item.ends_on)}</span>
                   </div>
                   <span className={`request-pill ${item.status}`}>

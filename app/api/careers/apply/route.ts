@@ -2,6 +2,7 @@ import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { NextResponse } from "next/server";
 import { database } from "@/lib/db";
 import { CV_BUCKET, storage } from "@/lib/storage";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -41,6 +42,9 @@ export async function POST(request: Request) {
     if (!isPdf && !isDocx) {
       return NextResponse.json({ error: "CV duhet të jetë dokument PDF ose DOCX i vlefshëm." }, { status: 400 });
     }
+
+    const rate = await checkRateLimit(request, "career-application", 5, 60 * 60);
+    if (!rate.allowed) return NextResponse.json({ error: "Shumë aplikime nga kjo adresë. Provo përsëri më vonë." }, { status: 429, headers: { "Retry-After": String(rate.retryAfter) } });
 
     const contentType = isPdf
       ? "application/pdf"

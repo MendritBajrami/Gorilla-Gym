@@ -18,7 +18,7 @@ import {
 import { authClient } from "@/lib/auth/client";
 import { business } from "@/lib/data";
 
-type Role = "trainer" | "manager" | "owner";
+type Role = "trainer" | "manager" | "cleaner" | "owner";
 type StaffUser = {
   id: number;
   full_name: string;
@@ -73,7 +73,9 @@ const roleLabel = (role: string, sq: boolean) =>
       ? sq ? "Menaxher" : "Manager"
       : role === "trainer"
         ? sq ? "Trajner" : "Trainer"
-        : sq ? "Anëtar" : "Member";
+        : role === "cleaner"
+          ? sq ? "Mirëmbajtës" : "Cleaner"
+          : sq ? "Anëtar" : "Member";
 
 export default function StaffDashboard() {
   const router = useRouter();
@@ -118,11 +120,17 @@ export default function StaffDashboard() {
       throw new Error(meBody.error || (sq ? "Nuk u ngarkua llogaria." : "Account could not be loaded."));
     }
     const current = meBody.user;
-    if (!(current.role === "trainer" || current.role === "manager" || current.role === "owner")) {
+    if (!(current.role === "trainer" || current.role === "manager" || current.role === "cleaner" || current.role === "owner")) {
       router.replace("/profile");
       return;
     }
     setUser(current);
+
+    if (current.role === "cleaner") {
+      setMembers([]);
+      setRequests([]);
+      return;
+    }
 
     const [memberResponse, requestResponse] = await Promise.all([
       fetch("/api/staff/members", { cache: "no-store" }),
@@ -226,6 +234,7 @@ export default function StaffDashboard() {
 
   const pendingCount = requests.filter((item) => item.status === "pending").length;
   const visibleNav = nav.filter(([key]) => {
+    if (user.role === "cleaner") return key === "overview";
     if (key === "careers") return user.role === "manager" || user.role === "owner";
     if (key === "team") return user.role === "manager" || user.role === "owner";
     return true;
@@ -273,23 +282,33 @@ export default function StaffDashboard() {
 
         {tab === "overview" && (
           <>
-            <div className="staff-stats">
-              <article><Users size={18} /><strong>{members.length}</strong><span>{sq ? "Anëtarë" : "Members"}</span></article>
-              <article><ShieldCheck size={18} /><strong>{pendingCount}</strong><span>{sq ? "Kërkesa në pritje" : "Pending requests"}</span></article>
-              {(user.role === "owner" || user.role === "manager") && (
-                <article><BriefcaseBusiness size={18} /><strong>{applications.length}</strong><span>{sq ? "Aplikime pune" : "Job applications"}</span></article>
-              )}
-            </div>
+            {user.role !== "cleaner" && (
+              <div className="staff-stats">
+                <article><Users size={18} /><strong>{members.length}</strong><span>{sq ? "Anëtarë" : "Members"}</span></article>
+                <article><ShieldCheck size={18} /><strong>{pendingCount}</strong><span>{sq ? "Kërkesa në pritje" : "Pending requests"}</span></article>
+                {(user.role === "owner" || user.role === "manager") && (
+                  <article><BriefcaseBusiness size={18} /><strong>{applications.length}</strong><span>{sq ? "Aplikime pune" : "Job applications"}</span></article>
+                )}
+              </div>
+            )}
             <section className="portal-panel staff-note">
-              <h2>{user.role === "owner" ? (sq ? "Miratimi përfundimtar" : "Final approval") : (sq ? "Rrjedha e kërkesave" : "Request workflow")}</h2>
+              <h2>{user.role === "cleaner"
+                ? (sq ? "Roli i mirëmbajtjes" : "Maintenance role")
+                : user.role === "owner"
+                  ? (sq ? "Miratimi përfundimtar" : "Final approval")
+                  : (sq ? "Rrjedha e kërkesave" : "Request workflow")}</h2>
               <p>
-                {user.role === "owner"
-                  ? sq
-                    ? "Vetëm llogaria e pronarit mund të miratojë ose refuzojë kërkesat e anëtarësisë. Miratimi regjistron planin dhe datat në profilin e anëtarit."
-                    : "Only the owner account can approve or reject membership requests. Approval records the plan and dates on the member profile."
-                  : sq
-                    ? "Trajnerët dhe menaxherët dërgojnë kërkesa te pronari. Trajnerët shohin vetëm anëtarët e caktuar; menaxherët shohin të gjithë anëtarët."
-                    : "Trainers and managers send requests to the owner. Trainers see assigned members only; managers see all members."}
+                {user.role === "cleaner"
+                  ? (sq
+                    ? "Kjo llogari është për mirëmbajtje dhe nuk ka qasje te të dhënat e anëtarëve ose veprimet e ekipit."
+                    : "This account is for maintenance and has no access to member data or staff actions.")
+                  : user.role === "owner"
+                    ? sq
+                      ? "Vetëm llogaria e pronarit mund të miratojë ose refuzojë kërkesat e anëtarësisë. Miratimi regjistron planin dhe datat në profilin e anëtarit."
+                      : "Only the owner account can approve or reject membership requests. Approval records the plan and dates on the member profile."
+                    : sq
+                      ? "Trajnerët dhe menaxherët dërgojnë kërkesa te pronari. Trajnerët shohin vetëm anëtarët e caktuar; menaxherët shohin të gjithë anëtarët."
+                      : "Trainers and managers send requests to the owner. Trainers see assigned members only; managers see all members."}
               </p>
             </section>
           </>
@@ -409,7 +428,12 @@ export default function StaffDashboard() {
                       <small>#{item.id} · {dates(item.created_at)}</small>
                     </div>
                     <h3>{item.prospect_name || item.member_name || item.member_email}</h3>
-                    <p>{item.prospect_personal_id ? `${sq ? "ID personale" : "Personal ID"}: ${item.prospect_personal_id} · ` : (item.fitness_id ? `${item.fitness_id} · ` : "")}{item.plan_name} · {item.price_eur}€</p>
+                    <p>
+                      {item.fitness_id ? `${item.fitness_id} · ` : ""}{item.plan_name} · {item.price_eur}€
+                      {item.prospect_personal_id && user.role === "owner" && (
+                        <> · {sq ? "ID personale" : "Personal ID"}: {item.prospect_personal_id}</>
+                      )}
+                    </p>
                     {(item.prospect_email || item.member_email) && <p><small>{item.prospect_email || item.member_email}</small></p>}
                     {item.requested_by_name && <small>{sq ? "Dërguar nga" : "Requested by"}: {item.requested_by_name}</small>}
                   </div>
@@ -516,7 +540,7 @@ export default function StaffDashboard() {
                 <p className="staff-section-hint">
                   {sq
                     ? "Llogaritë e reja nisin si anëtarë. Vetëm pronari cakton trajnerë dhe menaxherë."
-                    : "New accounts start as members. Only the owner assigns trainers and managers."}
+                    : "New accounts start as members. Only the owner assigns staff roles."}
                 </p>
                 <div className="staff-list">
                   {allUsers.map((account) => (
@@ -531,6 +555,7 @@ export default function StaffDashboard() {
                         <option value="member">{sq ? "Anëtar" : "Member"}</option>
                         <option value="trainer">{sq ? "Trajner" : "Trainer"}</option>
                         <option value="manager">{sq ? "Menaxher" : "Manager"}</option>
+                        <option value="cleaner">{sq ? "Mirëmbajtës" : "Cleaner"}</option>
                       </select>
                     </div>
                   ))}

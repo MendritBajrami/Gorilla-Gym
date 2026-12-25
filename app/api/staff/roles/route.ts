@@ -14,7 +14,7 @@ export async function PATCH(request: Request) {
     const values = body as Record<string, unknown>;
     const userId = Number(values.userId);
     const role = values.role;
-    if (!Number.isInteger(userId) || userId < 1 || !(role === "member" || role === "trainer" || role === "manager")) {
+    if (!Number.isInteger(userId) || userId < 1 || !(role === "member" || role === "trainer" || role === "manager" || role === "cleaner")) {
       return NextResponse.json({ error: "Choose a valid account and role." }, { status: 400 });
     }
     const sql = database();

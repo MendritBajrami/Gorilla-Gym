@@ -42,7 +42,6 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Enter your name and a valid phone number." }, { status: 400 });
     }
     const sql = database();
-    await sql`ALTER TABLE gym_users ADD COLUMN IF NOT EXISTS gender TEXT NOT NULL DEFAULT ''`;
     if (gender) {
       await sql`UPDATE gym_users
         SET full_name = ${fullName},

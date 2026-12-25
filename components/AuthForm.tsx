@@ -19,9 +19,9 @@ const text = {
     email: "Email",
     phone: "Telefoni",
     gender: "Gjinia",
-    genderPlaceholder: "Zgjidh gjinin?",
+    genderPlaceholder: "Zgjidh gjininë",
     male: "Mashkull",
-    female: "Fem?r",
+    female: "Femër",
     password: "Fjalëkalimi",
     code: "Kodi 6-shifror",
     signIn: "Hyr në llogari",
@@ -29,6 +29,7 @@ const text = {
     verify: "Verifiko emailin",
     modeSignIn: "Ke llogari? Hyr",
     modeSignUp: "Anëtar i ri? Regjistrohu",
+    forgotPassword: "Ke harruar fjalëkalimin?",
     sendAgain: "Dërgo kod të ri",
     checking: "Duke u lidhur...",
     back: "Kthehu në faqe",
@@ -60,6 +61,7 @@ const text = {
     verify: "Verify email",
     modeSignIn: "Have an account? Sign in",
     modeSignUp: "New member? Register",
+    forgotPassword: "Forgot password?",
     sendAgain: "Send a new code",
     checking: "Signing in...",
     back: "Back to website",
@@ -245,6 +247,9 @@ export default function AuthForm({ staffOnly = false }: { staffOnly?: boolean })
           <button className="auth-mode" onClick={() => switchMode(mode === "sign-in" ? "sign-up" : "sign-in")}>
             {mode === "sign-in" ? t.modeSignUp : t.modeSignIn}
           </button>
+        )}
+        {mode === "sign-in" && (
+          <Link className="auth-mode" href="/forgot-password">{t.forgotPassword}</Link>
         )}
         {staffOnly && <p className="auth-staff-hint"><ShieldCheck size={16} />{t.staffHint}</p>}
         {mode === "verify" && (

@@ -14,6 +14,8 @@ export default function proxy(request: Request) {
       "/careers",
       "/careers/apply",
       "/login",
+      "/forgot-password",
+      "/reset-password",
       "/staff/login",
       "/api/leads",
       "/api/careers/apply",

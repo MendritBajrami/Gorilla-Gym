@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -13,6 +14,8 @@ export async function POST(request: Request) {
   if (name.length < 2 || phone.replace(/\D/g, "").length < 7) return NextResponse.json({ error: "Name and valid phone are required" }, { status: 400 });
   if (!process.env.DATABASE_URL) return NextResponse.json({ saved: false }, { status: 202 });
   try {
+    const rate = await checkRateLimit(request, "lead", 10, 60 * 60);
+    if (!rate.allowed) return NextResponse.json({ error: "Too many requests. Try again later." }, { status: 429, headers: { "Retry-After": String(rate.retryAfter) } });
     const sql = neon(process.env.DATABASE_URL);
     await sql`INSERT INTO leads (name, phone, gender, plan) VALUES (${name}, ${phone}, ${gender}, ${plan})`;
     return NextResponse.json({ saved: true }, { status: 201 });

@@ -1,7 +1,7 @@
 import { getAuth, isAuthConfigured } from "@/lib/auth/server";
 import { database } from "@/lib/db";
 
-export type GymRole = "member" | "trainer" | "manager" | "owner";
+export type GymRole = "member" | "trainer" | "manager" | "cleaner" | "owner";
 export type GymUser = {
   id: number;
   auth_user_id: string;
@@ -20,16 +20,20 @@ export async function currentGymUser() {
   if (!user) return null;
 
   const isVerified = Boolean((user as typeof user & { emailVerified?: boolean }).emailVerified);
-  const isOwner = isVerified && user.email.toLowerCase() === process.env.OWNER_EMAIL?.trim().toLowerCase();
+  const configuredOwnerEmail = process.env.OWNER_EMAIL?.trim().toLowerCase();
+  const isOwner = Boolean(isVerified && configuredOwnerEmail && user.email.toLowerCase() === configuredOwnerEmail);
   const sql = database();
-  await sql`ALTER TABLE gym_users ADD COLUMN IF NOT EXISTS gender TEXT NOT NULL DEFAULT ''`;
   const rows = await sql`
     INSERT INTO gym_users (auth_user_id, email, full_name, role)
     VALUES (${user.id}, ${user.email.toLowerCase()}, ${user.name || ""}, ${isOwner ? "owner" : "member"})
     ON CONFLICT (auth_user_id) DO UPDATE SET
       email = EXCLUDED.email,
       full_name = CASE WHEN EXCLUDED.full_name <> '' THEN EXCLUDED.full_name ELSE gym_users.full_name END,
-      role = CASE WHEN ${isOwner} THEN 'owner' ELSE gym_users.role END,
+      role = CASE
+        WHEN ${isOwner} THEN 'owner'
+        WHEN gym_users.role = 'owner' THEN 'member'
+        ELSE gym_users.role
+      END,
       updated_at = now()
     RETURNING id, auth_user_id, email, full_name, phone, gender, role, fitness_id
   `;
